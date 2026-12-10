@@ -524,6 +524,56 @@ class TestScanTxtValidateSchema:
                 validate_schema=False,
             ).collect()
 
+    def test_default_raises_on_fewer_fields(self, tmp_path):
+        # One file has 3 fields, the other 2. Whichever becomes the sample,
+        # the other is a mismatch -- and the reported range is the same
+        # either way. Without this check, a sample with more fields than a
+        # sibling only failed at collect time, with polars' generic
+        # out-of-bounds error from list.get().
+        self._write(tmp_path, "tr1.log", "a b c")
+        self._write(tmp_path, "tr2.log", "a b")
+
+        with pytest.raises(ValueError, match="between 2 and 3 fields"):
+            pl.scan_txt(
+                str(tmp_path / "tr{n:d}.log"),
+                separator=" ",
+                has_header=False,
+            )
+
+    def test_validation_pass_uses_streaming_engine(self, tmp_path, monkeypatch):
+        # The validation pass reads every matched file. Collected in memory
+        # it holds every file's split lines at once -- several times the
+        # size of the data -- while the streaming engine aggregates as it
+        # goes. Check that every collect() scan_txt makes over more than one
+        # file uses the streaming engine.
+        self._write(tmp_path, "tr1.log", "a b c")
+        self._write(tmp_path, "tr2.log", "d e f")
+        self._write(tmp_path, "tr3.log", "g h i")
+
+        engines = []
+        collect = pl.LazyFrame.collect
+
+        def spy(self, *args, **kwargs):
+            # polars lists a scan's sources in full for two files and as
+            # "[first, ... N other sources]" beyond that; match either form.
+            scans = [line for line in self.explain().splitlines() if "SCAN" in line]
+            if any(
+                line.count(str(tmp_path)) > 1 or "other source" in line
+                for line in scans
+            ):
+                engines.append(kwargs.get("engine", "auto"))
+            return collect(self, *args, **kwargs)
+
+        monkeypatch.setattr(pl.LazyFrame, "collect", spy)
+        pl.scan_txt(
+            str(tmp_path / "tr{n:d}.log"),
+            separator=" ",
+            has_header=False,
+        )
+
+        assert engines, "expected a validation pass over all matched files"
+        assert set(engines) == {"streaming"}
+
     def test_usecols_bypasses_validate_schema(self, tmp_path):
         # Known limitation, not (yet) a bug: the validate_schema check only
         # runs when the field set comes from schema inference (usecols is

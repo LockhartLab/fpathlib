@@ -270,15 +270,15 @@ def scan_txt(
         Indexes of columns to keep in the output. If not provided, all columns are kept. Only applicable if `separator` is provided.
     validate_schema : :obj:`bool`
         When the field count is inferred from a single representative file
-        (the fast path for a multi-file glob/pattern), also check that no
-        *other* matched file has *more* fields than that sample. A file with
-        fewer fields than the sample already raises a clear polars error
-        (out-of-bounds list access); a file with more fields would otherwise
-        have its extra columns silently dropped instead of erroring. This
-        check reads every matched file's line count, which costs an extra
-        full pass over the data on top of the fast path -- pass False if
-        you've already confirmed your files are consistent and want to
-        skip it for speed on very large globs. (Default: True)
+        (the fast path for a multi-file glob/pattern), also check that every
+        line of every *other* matched file has that same number of fields,
+        raising ValueError otherwise. Without it, a line with more fields
+        has its extra columns silently dropped, and a line with fewer fails
+        only at collect time, with polars' generic out-of-bounds error. The
+        check streams over every matched file once, at scan time: memory
+        stays flat, but on very large globs the extra pass takes time --
+        pass False to skip it if you've already confirmed your files are
+        consistent. (Default: True)
     *args
         Positional arguments to pass to :meth:`polars.scan_csv`.
     **kwargs
@@ -381,23 +381,28 @@ def scan_txt(
             # Initial field names, may be renamed later from header or by `new_columns`
             fields = {i: f"field_{i}" for i in range(n_fields)}
 
-            # n_fields came from a single sample file (see above), so a file
-            # with *fewer* fields than the sample will already raise a clear
-            # polars error below (list.get() on an out-of-bounds index). A
-            # file with *more* fields would not -- its extra columns would
-            # just be silently dropped -- so check for that explicitly if
-            # requested.
+            # n_fields came from a single sample file (see above). A line with
+            # *more* fields would have its extra columns silently dropped, and
+            # one with *fewer* would only fail later, at collect time, with
+            # polars' generic out-of-bounds error from list.get(). Check both
+            # in one pass over every matched file if requested. The streaming
+            # engine keeps memory flat: only the per-line field counts are
+            # aggregated, never every file's split lines at once.
             if validate_schema and sample_schema is not None:
-                max_fields = (
-                    lf.select(_polars.col("fields").list.len().max())
-                    .collect()
-                    .item()
+                n = _polars.col("fields").list.len()
+                min_fields, max_fields = (
+                    lf.select(n.min().alias("min"), n.max().alias("max"))
+                    .collect(engine="streaming")
+                    .row(0)
                 )
-                if max_fields is not None and max_fields > n_fields:
+                if min_fields is not None and (
+                    min_fields < n_fields or max_fields > n_fields
+                ):
                     msg = (
                         f"field count mismatch: schema was inferred from a "
-                        f"single sample file with {n_fields} fields, but at "
-                        f"least one matched file has {max_fields} fields"
+                        f"single sample file with {n_fields} fields, but "
+                        f"matched files contain lines with between "
+                        f"{min_fields} and {max_fields} fields"
                     )
                     raise ValueError(msg)
 
