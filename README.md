@@ -42,7 +42,7 @@ df = pl.read_csv(
 
 When a pattern matches several files, rows come back in no particular
 order: rows from different files can be mixed together, and lines from one
-file can be out of order. Pass `maintain_order="left"` to keep rows file by
+file can be out of order. Pass `maintain_order=True` to keep rows file by
 file and line by line, or sort by the captured fields afterwards.
 
 Installation

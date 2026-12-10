@@ -597,8 +597,8 @@ class TestScanTxtValidateSchema:
 
 
 class TestMetadataJoinOrder:
-    def test_maintain_order_left_keeps_file_and_line_order(self, tmp_path):
-        # With maintain_order="left" the metadata join keeps the scan's row
+    def test_maintain_order_true_keeps_file_and_line_order(self, tmp_path):
+        # With maintain_order=True the metadata join keeps the scan's row
         # order (file by file, line by line) under the streaming engine too.
         # Without it, polars' streaming join splits and interleaves the rows
         # of different files -- 8 files of 2000 lines were reordered in 10
@@ -609,7 +609,7 @@ class TestMetadataJoinOrder:
             (tmp_path / f"tr{n}.log").write_text(lines)
 
         lf = pl.scan_txt(
-            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order="left"
+            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order=True
         )
         streamed = lf.collect(engine="streaming")
 
@@ -651,7 +651,7 @@ class TestMetadataJoinOrder:
         orders = self._spy_join_order(monkeypatch)
 
         df = pl.scan_txt(
-            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order="left"
+            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order=True
         ).collect()
 
         assert orders == ["left"]
@@ -663,10 +663,20 @@ class TestMetadataJoinOrder:
         (tmp_path / "a.log").write_text("a b\n")
 
         df = pl.scan_txt(
-            str(tmp_path / "a.log"), separator=" ", maintain_order="none"
+            str(tmp_path / "a.log"), separator=" ", maintain_order=True
         ).collect()
 
         assert df.height == 1
+
+    @pytest.mark.parametrize("value", ["left", "none", None, 1])
+    def test_maintain_order_must_be_bool(self, tmp_path, value):
+        (tmp_path / "tr1.log").write_text("a b\n")
+        (tmp_path / "tr2.log").write_text("c d\n")
+
+        with pytest.raises(TypeError, match="maintain_order must be True or False"):
+            pl.scan_txt(
+                str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order=value
+            )
 
 
 class TestJoinMetadataGuard:

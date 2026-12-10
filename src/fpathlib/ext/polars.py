@@ -34,7 +34,12 @@ def join_metadata(f):
     """
 
     @wraps(f)
-    def wrapper(source, *args, maintain_order=None, **kwargs):
+    def wrapper(source, *args, **kwargs):
+        maintain_order = kwargs.pop("maintain_order", False)
+        if not isinstance(maintain_order, bool):
+            raise TypeError(
+                f"maintain_order must be True or False, not {maintain_order!r}"
+            )
         lf = f(source, *args, **kwargs)
         if not isinstance(source, ExpandedFPath) and is_expandable(source):
             msg = (
@@ -58,11 +63,10 @@ def join_metadata(f):
             # itself).
             metadata = source.to_polars(lazy=isinstance(lf, _polars.LazyFrame))
             metadata = metadata.rename({"fname": "_fname"})
-            # polars doesn't guarantee any join order by default, and its
-            # streaming engine does interleave the rows of different files.
-            # Callers that need the scan's row order (file by file, line by
-            # line) pass maintain_order="left".
-            lf = lf.join(metadata, on="_fname", maintain_order=maintain_order)
+            # maintain_order=True keeps file and line order
+            lf = lf.join(
+                metadata, on="_fname", maintain_order="left" if maintain_order else None
+            )
 
         return lf.drop("_fname")
 
@@ -82,8 +86,7 @@ def read_csv(source, *args, **kwargs):
     *args
         Positional arguments to pass to :meth:`polars.read_csv`.
     **kwargs
-        Keyword arguments to pass to :func:`scan_csv` (e.g. `maintain_order`),
-        and from there to :meth:`polars.scan_csv`.
+        Keyword arguments to pass to :func:`scan_csv`.
 
     Returns
     -------
@@ -94,7 +97,7 @@ def read_csv(source, *args, **kwargs):
     When `source` is an fpathlib pattern that matches several files, rows
     come back in no particular order: rows from different files can be
     mixed together, and lines from one file can be out of order. Pass
-    ``maintain_order="left"`` to keep rows file by file and line by line,
+    ``maintain_order=True`` to keep rows file by file and line by line,
     or sort by the captured fields afterwards.
     """
 
@@ -139,8 +142,7 @@ def read_txt(
     *args
         Positional arguments to pass to :meth:`polars.read_csv`.
     **kwargs
-        Keyword arguments to pass to :func:`scan_txt` (e.g. `maintain_order`),
-        and from there to :meth:`polars.scan_csv`.
+        Keyword arguments to pass to :func:`scan_txt`.
 
     Returns
     -------
@@ -151,7 +153,7 @@ def read_txt(
     When `source` is an fpathlib pattern that matches several files, rows
     come back in no particular order: rows from different files can be
     mixed together, and lines from one file can be out of order. Pass
-    ``maintain_order="left"`` to keep rows file by file and line by line,
+    ``maintain_order=True`` to keep rows file by file and line by line,
     or sort by the captured fields afterwards.
     """
 
@@ -183,14 +185,10 @@ def scan_csv(source, include_file_paths=None, *args, **kwargs):
         Name to give a column of each row's source file path in the
         output. The file path is always used internally to join captured
         metadata; without this, it isn't kept in the result. (Default: None)
-    maintain_order : :obj:`str`, optional
-        Row order to keep when joining the captured {} metadata onto the
-        rows; passed to :meth:`polars.LazyFrame.join`. "left" keeps the
-        scan's order (file by file, line by line) under any engine. By
-        default no order is kept, and the rows may come back in any order:
-        the streaming engine interleaves the rows of different files and
-        breaks the line order within a file. Only used when `source` is an
-        fpathlib pattern. (Default: None)
+    maintain_order : :obj:`bool`
+        Keep rows in file and line order. By default they come back in no
+        particular order. Only used when `source` is an fpathlib pattern.
+        (Default: False)
     *args
         Positional arguments to pass to :meth:`polars.scan_csv`.
     **kwargs
@@ -228,14 +226,10 @@ def scan_parquet(source, include_file_paths=None, *args, **kwargs):
         Name to give a column of each row's source file path in the
         output. The file path is always used internally to join captured
         metadata; without this, it isn't kept in the result. (Default: None)
-    maintain_order : :obj:`str`, optional
-        Row order to keep when joining the captured {} metadata onto the
-        rows; passed to :meth:`polars.LazyFrame.join`. "left" keeps the
-        scan's order (file by file, line by line) under any engine. By
-        default no order is kept, and the rows may come back in any order:
-        the streaming engine interleaves the rows of different files and
-        breaks the line order within a file. Only used when `source` is an
-        fpathlib pattern. (Default: None)
+    maintain_order : :obj:`bool`
+        Keep rows in file and line order. By default they come back in no
+        particular order. Only used when `source` is an fpathlib pattern.
+        (Default: False)
     *args
         Positional arguments to pass to :meth:`polars.scan_parquet`.
     **kwargs
@@ -304,27 +298,16 @@ def scan_txt(
         Name to give a column of each row's source file path in the
         output. The file path is always used internally to join captured
         metadata; without this, it isn't kept in the result. (Default: None)
-    maintain_order : :obj:`str`, optional
-        Row order to keep when joining the captured {} metadata onto the
-        rows; passed to :meth:`polars.LazyFrame.join`. "left" keeps the
-        scan's order (file by file, line by line) under any engine. By
-        default no order is kept, and the rows may come back in any order:
-        the streaming engine interleaves the rows of different files and
-        breaks the line order within a file. Only used when `source` is an
-        fpathlib pattern. (Default: None)
+    maintain_order : :obj:`bool`
+        Keep rows in file and line order. By default they come back in no
+        particular order. Only used when `source` is an fpathlib pattern.
+        (Default: False)
     usecols : :obj:`list`[:obj:`int`], optional
         Indexes of columns to keep in the output. If not provided, all columns are kept. Only applicable if `separator` is provided.
     validate_schema : :obj:`bool`
-        When the field count is inferred from a single representative file
-        (the fast path for a multi-file glob/pattern), also check that every
-        line of every *other* matched file has that same number of fields,
-        raising ValueError otherwise. Without it, a line with more fields
-        has its extra columns silently dropped, and a line with fewer fails
-        only at collect time, with polars' generic out-of-bounds error. The
-        check streams over every matched file once, at scan time: memory
-        stays flat, but on very large globs the extra pass takes time --
-        pass False to skip it if you've already confirmed your files are
-        consistent. (Default: True)
+        For a multi-file glob/pattern, check that every line of every matched
+        file has the same number of fields as the sample file, raising
+        ValueError otherwise. (Default: True)
     *args
         Positional arguments to pass to :meth:`polars.scan_csv`.
     **kwargs
@@ -427,13 +410,7 @@ def scan_txt(
             # Initial field names, may be renamed later from header or by `new_columns`
             fields = {i: f"field_{i}" for i in range(n_fields)}
 
-            # n_fields came from a single sample file (see above). A line with
-            # *more* fields would have its extra columns silently dropped, and
-            # one with *fewer* would only fail later, at collect time, with
-            # polars' generic out-of-bounds error from list.get(). Check both
-            # in one pass over every matched file if requested. The streaming
-            # engine keeps memory flat: only the per-line field counts are
-            # aggregated, never every file's split lines at once.
+            # make sure n_fields consistent across all records
             if validate_schema and sample_schema is not None:
                 n = _polars.col("fields").list.len()
                 min_fields, max_fields = (
