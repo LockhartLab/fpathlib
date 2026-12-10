@@ -58,7 +58,10 @@ def join_metadata(f):
             # itself).
             metadata = source.to_polars(lazy=isinstance(lf, _polars.LazyFrame))
             metadata = metadata.rename({"fname": "_fname"})
-            lf = lf.join(metadata, on="_fname")
+            # Keep the scan's row order (file by file, line by line). polars
+            # doesn't guarantee any join order otherwise, and its streaming
+            # engine does interleave the rows of different files.
+            lf = lf.join(metadata, on="_fname", maintain_order="left")
 
         return lf.drop("_fname")
 

@@ -19,7 +19,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "black", "sphinx", "furo", "polars"]
+# fpathlib.ext.polars needs polars>=1.25.2 (collect(engine="streaming");
+# join(maintain_order=...) needs >=1.17).
+dev = ["pytest", "black", "sphinx", "furo", "polars>=1.25.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

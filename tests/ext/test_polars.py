@@ -596,6 +596,31 @@ class TestScanTxtValidateSchema:
         assert df.height == 3
 
 
+class TestMetadataJoinOrder:
+    def test_streaming_keeps_file_and_line_order(self, tmp_path):
+        # The metadata join must keep the scan's row order (file by file, line
+        # by line) under the streaming engine too. Without an explicit
+        # maintain_order, polars' streaming join splits and interleaves the
+        # rows of different files -- 8 files of 2000 lines were reordered in
+        # 10 out of 10 trials -- while the in-memory engine only happens to
+        # keep the order, which polars doesn't guarantee either.
+        for n in range(8):
+            lines = "".join(f"{n} {i} x\n" for i in range(2000))
+            (tmp_path / f"tr{n}.log").write_text(lines)
+
+        lf = pl.scan_txt(str(tmp_path / "tr{n:d}.log"), separator=" ")
+        streamed = lf.collect(engine="streaming")
+
+        assert streamed.equals(lf.collect(engine="in-memory"))
+
+        # Each file's rows are contiguous and in line order.
+        assert streamed["n"].rle().struct.field("len").to_list() == [2000] * 8
+        in_line_order = streamed.group_by("n", maintain_order=True).agg(
+            pl.col("field_1").diff().drop_nulls().eq(1).all()
+        )
+        assert in_line_order["field_1"].all()
+
+
 class TestJoinMetadataGuard:
     def test_correct_order_works(self, tmp_path):
         # sanity check: scan_csv (which stacks @expand_arg outer,

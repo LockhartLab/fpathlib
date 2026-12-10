@@ -24,6 +24,8 @@ requirements:
   run:
     - python >=3.12
     - parse
+  run_constrained:
+    - polars >=1.25.2
 
 test:
   imports:
