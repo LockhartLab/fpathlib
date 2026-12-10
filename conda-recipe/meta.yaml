@@ -1,5 +1,5 @@
 {% set name = "fpathlib" %}
-{% set version = "0.1.7" %}
+{% set version = "0.1.8" %}
 
 package:
   name: {{ name|lower }}
@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://pypi.io/packages/source/{{ name[0] }}/{{ name }}/fpathlib-{{ version }}.tar.gz
-  sha256: ab8bac3b3adf327ebd9f9c3da6084efbf9098edfbfe621ae349c8b3fcbfa62f2
+  sha256: 548ded0c8dcb0d782116dd64579cb74efdc02a7a10b8ae60a595c152ee0807fe
 
 build:
   noarch: python
