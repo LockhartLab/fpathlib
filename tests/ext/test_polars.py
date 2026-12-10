@@ -597,18 +597,20 @@ class TestScanTxtValidateSchema:
 
 
 class TestMetadataJoinOrder:
-    def test_streaming_keeps_file_and_line_order(self, tmp_path):
-        # The metadata join must keep the scan's row order (file by file, line
-        # by line) under the streaming engine too. Without an explicit
-        # maintain_order, polars' streaming join splits and interleaves the
-        # rows of different files -- 8 files of 2000 lines were reordered in
-        # 10 out of 10 trials -- while the in-memory engine only happens to
-        # keep the order, which polars doesn't guarantee either.
+    def test_maintain_order_left_keeps_file_and_line_order(self, tmp_path):
+        # With maintain_order="left" the metadata join keeps the scan's row
+        # order (file by file, line by line) under the streaming engine too.
+        # Without it, polars' streaming join splits and interleaves the rows
+        # of different files -- 8 files of 2000 lines were reordered in 10
+        # out of 10 trials -- while the in-memory engine only happens to keep
+        # the order, which polars doesn't guarantee either.
         for n in range(8):
             lines = "".join(f"{n} {i} x\n" for i in range(2000))
             (tmp_path / f"tr{n}.log").write_text(lines)
 
-        lf = pl.scan_txt(str(tmp_path / "tr{n:d}.log"), separator=" ")
+        lf = pl.scan_txt(
+            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order="left"
+        )
         streamed = lf.collect(engine="streaming")
 
         assert streamed.equals(lf.collect(engine="in-memory"))
@@ -633,14 +635,15 @@ class TestMetadataJoinOrder:
         monkeypatch.setattr(pl.LazyFrame, "join", spy)
         return orders
 
-    def test_maintain_order_defaults_to_left(self, tmp_path, monkeypatch):
+    def test_maintain_order_defaults_to_polars(self, tmp_path, monkeypatch):
+        # No order is requested by default (polars' own default, None).
         (tmp_path / "tr1.log").write_text("a b\n")
         (tmp_path / "tr2.log").write_text("c d\n")
         orders = self._spy_join_order(monkeypatch)
 
         pl.scan_txt(str(tmp_path / "tr{n:d}.log"), separator=" ").collect()
 
-        assert orders == ["left"]
+        assert orders == [None]
 
     def test_maintain_order_can_be_overridden(self, tmp_path, monkeypatch):
         (tmp_path / "tr1.log").write_text("a b\n")
@@ -648,10 +651,10 @@ class TestMetadataJoinOrder:
         orders = self._spy_join_order(monkeypatch)
 
         df = pl.scan_txt(
-            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order="none"
+            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order="left"
         ).collect()
 
-        assert orders == ["none"]
+        assert orders == ["left"]
         assert df.height == 2
 
     def test_maintain_order_without_metadata_is_not_passed_to_polars(self, tmp_path):
