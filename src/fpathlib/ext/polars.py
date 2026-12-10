@@ -34,7 +34,7 @@ def join_metadata(f):
     """
 
     @wraps(f)
-    def wrapper(source, *args, **kwargs):
+    def wrapper(source, *args, maintain_order="left", **kwargs):
         lf = f(source, *args, **kwargs)
         if not isinstance(source, ExpandedFPath) and is_expandable(source):
             msg = (
@@ -58,10 +58,11 @@ def join_metadata(f):
             # itself).
             metadata = source.to_polars(lazy=isinstance(lf, _polars.LazyFrame))
             metadata = metadata.rename({"fname": "_fname"})
-            # Keep the scan's row order (file by file, line by line). polars
-            # doesn't guarantee any join order otherwise, and its streaming
-            # engine does interleave the rows of different files.
-            lf = lf.join(metadata, on="_fname", maintain_order="left")
+            # By default keep the scan's row order (file by file, line by
+            # line): polars doesn't guarantee any join order otherwise, and
+            # its streaming engine does interleave the rows of different
+            # files. Callers that don't need the order can pass "none".
+            lf = lf.join(metadata, on="_fname", maintain_order=maintain_order)
 
         return lf.drop("_fname")
 
@@ -164,6 +165,14 @@ def scan_csv(source, include_file_paths=None, *args, **kwargs):
         Name to give a column of each row's source file path in the
         output. The file path is always used internally to join captured
         metadata; without this, it isn't kept in the result. (Default: None)
+    maintain_order : :obj:`str`
+        Row order to keep when joining the captured {} metadata onto the
+        rows; passed to :meth:`polars.LazyFrame.join`. The default, "left",
+        keeps the scan's order (file by file, line by line) under any
+        engine. With "none", polars may return rows in any order -- the
+        streaming engine interleaves the rows of different files and
+        breaks the line order within a file. Only used when `source` is
+        an fpathlib pattern. (Default: "left")
     *args
         Positional arguments to pass to :meth:`polars.scan_csv`.
     **kwargs
@@ -201,6 +210,14 @@ def scan_parquet(source, include_file_paths=None, *args, **kwargs):
         Name to give a column of each row's source file path in the
         output. The file path is always used internally to join captured
         metadata; without this, it isn't kept in the result. (Default: None)
+    maintain_order : :obj:`str`
+        Row order to keep when joining the captured {} metadata onto the
+        rows; passed to :meth:`polars.LazyFrame.join`. The default, "left",
+        keeps the scan's order (file by file, line by line) under any
+        engine. With "none", polars may return rows in any order -- the
+        streaming engine interleaves the rows of different files and
+        breaks the line order within a file. Only used when `source` is
+        an fpathlib pattern. (Default: "left")
     *args
         Positional arguments to pass to :meth:`polars.scan_parquet`.
     **kwargs
@@ -269,6 +286,14 @@ def scan_txt(
         Name to give a column of each row's source file path in the
         output. The file path is always used internally to join captured
         metadata; without this, it isn't kept in the result. (Default: None)
+    maintain_order : :obj:`str`
+        Row order to keep when joining the captured {} metadata onto the
+        rows; passed to :meth:`polars.LazyFrame.join`. The default, "left",
+        keeps the scan's order (file by file, line by line) under any
+        engine. With "none", polars may return rows in any order -- the
+        streaming engine interleaves the rows of different files and
+        breaks the line order within a file. Only used when `source` is
+        an fpathlib pattern. (Default: "left")
     usecols : :obj:`list`[:obj:`int`], optional
         Indexes of columns to keep in the output. If not provided, all columns are kept. Only applicable if `separator` is provided.
     validate_schema : :obj:`bool`

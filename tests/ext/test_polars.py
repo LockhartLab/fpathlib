@@ -621,6 +621,51 @@ class TestMetadataJoinOrder:
         assert in_line_order["field_1"].all()
 
 
+    def _spy_join_order(self, monkeypatch):
+        # Record the maintain_order each polars join is called with.
+        orders = []
+        join = pl.LazyFrame.join
+
+        def spy(self, *args, **kwargs):
+            orders.append(kwargs.get("maintain_order"))
+            return join(self, *args, **kwargs)
+
+        monkeypatch.setattr(pl.LazyFrame, "join", spy)
+        return orders
+
+    def test_maintain_order_defaults_to_left(self, tmp_path, monkeypatch):
+        (tmp_path / "tr1.log").write_text("a b\n")
+        (tmp_path / "tr2.log").write_text("c d\n")
+        orders = self._spy_join_order(monkeypatch)
+
+        pl.scan_txt(str(tmp_path / "tr{n:d}.log"), separator=" ").collect()
+
+        assert orders == ["left"]
+
+    def test_maintain_order_can_be_overridden(self, tmp_path, monkeypatch):
+        (tmp_path / "tr1.log").write_text("a b\n")
+        (tmp_path / "tr2.log").write_text("c d\n")
+        orders = self._spy_join_order(monkeypatch)
+
+        df = pl.scan_txt(
+            str(tmp_path / "tr{n:d}.log"), separator=" ", maintain_order="none"
+        ).collect()
+
+        assert orders == ["none"]
+        assert df.height == 2
+
+    def test_maintain_order_without_metadata_is_not_passed_to_polars(self, tmp_path):
+        # A plain path has no metadata to join; maintain_order must still be
+        # consumed here rather than reach polars.scan_csv, which rejects it.
+        (tmp_path / "a.log").write_text("a b\n")
+
+        df = pl.scan_txt(
+            str(tmp_path / "a.log"), separator=" ", maintain_order="none"
+        ).collect()
+
+        assert df.height == 1
+
+
 class TestJoinMetadataGuard:
     def test_correct_order_works(self, tmp_path):
         # sanity check: scan_csv (which stacks @expand_arg outer,
