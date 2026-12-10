@@ -82,11 +82,20 @@ def read_csv(source, *args, **kwargs):
     *args
         Positional arguments to pass to :meth:`polars.read_csv`.
     **kwargs
-        Keyword arguments to pass to :meth:`polars.read_csv`.
+        Keyword arguments to pass to :func:`scan_csv` (e.g. `maintain_order`),
+        and from there to :meth:`polars.scan_csv`.
 
     Returns
     -------
     :obj:`polars.DataFrame`
+
+    Notes
+    -----
+    When `source` is an fpathlib pattern that matches several files, rows
+    come back in no particular order: rows from different files can be
+    mixed together, and lines from one file can be out of order. Pass
+    ``maintain_order="left"`` to keep rows file by file and line by line,
+    or sort by the captured fields afterwards.
     """
 
     return scan_csv(source, *args, **kwargs).collect()
@@ -130,11 +139,20 @@ def read_txt(
     *args
         Positional arguments to pass to :meth:`polars.read_csv`.
     **kwargs
-        Keyword arguments to pass to :meth:`polars.read_csv`.
+        Keyword arguments to pass to :func:`scan_txt` (e.g. `maintain_order`),
+        and from there to :meth:`polars.scan_csv`.
 
     Returns
     -------
     :obj:`polars.DataFrame`
+
+    Notes
+    -----
+    When `source` is an fpathlib pattern that matches several files, rows
+    come back in no particular order: rows from different files can be
+    mixed together, and lines from one file can be out of order. Pass
+    ``maintain_order="left"`` to keep rows file by file and line by line,
+    or sort by the captured fields afterwards.
     """
 
     return scan_txt(

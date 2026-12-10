@@ -40,6 +40,11 @@ df = pl.read_csv(
 # df has columns "column_1", ..., plus "trajectory", "replica", "job"
 ```
 
+When a pattern matches several files, rows come back in no particular
+order: rows from different files can be mixed together, and lines from one
+file can be out of order. Pass `maintain_order="left"` to keep rows file by
+file and line by line, or sort by the captured fields afterwards.
+
 Installation
 ------------
 
@@ -47,11 +52,11 @@ Installation
 pip install fpathlib
 ```
 
-The `fpathlib.ext.polars` extension additionally requires `polars`, which
-is not installed by `fpathlib` itself:
+The `fpathlib.ext.polars` extension additionally requires `polars` 1.25.2
+or later, which is not installed by `fpathlib` itself:
 
 ```shell
-pip install polars
+pip install "polars>=1.25.2"
 ```
 
 Documentation
