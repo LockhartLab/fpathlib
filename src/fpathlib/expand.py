@@ -31,7 +31,9 @@ def expand(fpath, *, exclude_path_patterns=None, require_metadata=True):
     )
 
 
-def iexpand(fpath, *, exclude_path_patterns=None, require_metadata=True, errors="raise"):
+def iexpand(
+    fpath, *, exclude_path_patterns=None, require_metadata=True, errors="raise"
+):
     """
     Generator equivalent of :func:`.expand` -- lazily yields each
     matching :obj:`.Path` instead of building the whole
@@ -115,6 +117,7 @@ def expand_arg(f=None, require_expandable=False):
         return decorator
     else:
         return decorator(f)
+
 
 def is_expandable(fpath):
     """

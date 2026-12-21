@@ -59,7 +59,8 @@ def test_read_csv(testcase):
     )
 
     df = pl.read_csv(
-        testcase / "tr{trajectory:d}/output/{condition:d}/job{job:d}.{condition:d}.sort.log",
+        testcase
+        / "tr{trajectory:d}/output/{condition:d}/job{job:d}.{condition:d}.sort.log",
         has_header=False,
     )
 
@@ -85,7 +86,8 @@ def test_read_txt(testcase):
     )
 
     df = pl.read_txt(
-        testcase / "tr{trajectory:d}/output/{replica:d}/job{job:d}.{replica:d}.sort.log",
+        testcase
+        / "tr{trajectory:d}/output/{replica:d}/job{job:d}.{replica:d}.sort.log",
         has_header=False,
         separator=r"\s+",
     )
@@ -140,7 +142,8 @@ def test_scan_csv(testcase):
     )
 
     df = pl.scan_csv(
-        testcase / "tr{trajectory:d}/output/{condition:d}/job{job:d}.{condition:d}.sort.log",
+        testcase
+        / "tr{trajectory:d}/output/{condition:d}/job{job:d}.{condition:d}.sort.log",
         has_header=False,
     )
 
@@ -169,7 +172,8 @@ def test_scan_txt(testcase):
     )
 
     df = pl.scan_txt(
-        testcase / "tr{trajectory:d}/output/{replica:d}/job{job:d}.{replica:d}.sort.log",
+        testcase
+        / "tr{trajectory:d}/output/{replica:d}/job{job:d}.{replica:d}.sort.log",
         has_header=False,
         separator=r"\s+",
     )
@@ -196,9 +200,7 @@ class TestIncludeFilePaths:
         (tmp_path / "tr2").mkdir()
         (tmp_path / "tr2" / "x.csv").write_text("d,e,f\n")
 
-        df = pl.scan_csv(
-            str(tmp_path / "tr{n:d}/x.csv"), has_header=False
-        ).collect()
+        df = pl.scan_csv(str(tmp_path / "tr{n:d}/x.csv"), has_header=False).collect()
         assert "fname" not in df.columns
 
     def test_scan_csv_include_file_paths(self, tmp_path):
@@ -622,7 +624,6 @@ class TestMetadataJoinOrder:
         )
         assert in_line_order["field_1"].all()
 
-
     def _spy_join_order(self, monkeypatch):
         # Record the maintain_order each polars join is called with.
         orders = []
@@ -687,9 +688,7 @@ class TestJoinMetadataGuard:
         (tmp_path / "tr1").mkdir()
         (tmp_path / "tr1" / "x.csv").write_text("a,b\n")
 
-        df = pl.scan_csv(
-            str(tmp_path / "tr{n:d}/x.csv"), has_header=False
-        ).collect()
+        df = pl.scan_csv(str(tmp_path / "tr{n:d}/x.csv"), has_header=False).collect()
         assert "n" in df.columns
 
     def test_misordered_decorators_raise(self, tmp_path):

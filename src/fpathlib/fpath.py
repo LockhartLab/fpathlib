@@ -31,7 +31,9 @@ class FPath:
     def __repr__(self):
         return "FPath({!r})".format(self.fpath)
 
-    def iexpand(self, exclude_path_patterns=None, require_metadata=True, errors="raise"):
+    def iexpand(
+        self, exclude_path_patterns=None, require_metadata=True, errors="raise"
+    ):
         """
         Lazily yield each :obj:`.Path` matching the f-string pattern, one at
         a time, instead of building the whole :obj:`.ExpandedFPath` up
