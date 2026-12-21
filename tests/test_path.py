@@ -150,6 +150,14 @@ class TestFPath:
         with pytest.raises(ValueError, match=r"\["):
             fpath.expand()
 
+    def test_expand_allows_capture_named_fname(self, tree):
+        # "fname" only clashes in to_polars(); plain expansion is fine.
+        expanded = FPath(str(tree / "tr1/{fname}")).expand()
+        assert sorted(p.metadata["fname"] for p in expanded) == [
+            "job1.log",
+            "job2.log",
+        ]
+
     def test_expand_allows_wildcard_with_no_capture(self, tree):
         # A plain glob (no {} at all) is a separate, unaffected case --
         # metadata=None is expected there, not an error.
