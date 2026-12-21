@@ -81,6 +81,17 @@ class FPath:
         # there's a {} capture to begin with -- a plain glob with none is a
         # separate, unaffected case (no metadata is expected from it).
         if parser.named_fields:
+            # "fname" is the path column in to_polars(), which the
+            # fpathlib.ext.polars metadata join is keyed on; a capture with
+            # that name would overwrite the path and silently break the join.
+            if "fname" in parser.named_fields:
+                msg = (
+                    f"capture name 'fname' in {self.fpath!r} is reserved for "
+                    "the file path column -- use a different name (e.g. "
+                    "'{name}')"
+                )
+                raise ValueError(msg)
+
             literal_fpath = re.sub(r"\{.*?\}", "", self.fpath)
             for c in "*?[":
                 if c in literal_fpath:

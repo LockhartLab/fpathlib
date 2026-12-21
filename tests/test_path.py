@@ -150,6 +150,14 @@ class TestFPath:
         with pytest.raises(ValueError, match=r"\["):
             fpath.expand()
 
+    @pytest.mark.parametrize("pattern", ["{fname}", "tr1/{fname}", "tr{n:d}/{fname}"])
+    def test_expand_rejects_reserved_capture_name(self, tree, pattern):
+        # A capture named "fname" overwrote the path column in to_polars(),
+        # so the ext.polars metadata join silently matched nothing.
+        fpath = FPath(str(tree / pattern))
+        with pytest.raises(ValueError, match="reserved"):
+            fpath.expand()
+
     def test_expand_allows_wildcard_with_no_capture(self, tree):
         # A plain glob (no {} at all) is a separate, unaffected case --
         # metadata=None is expected there, not an error.
