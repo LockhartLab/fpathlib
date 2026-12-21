@@ -40,8 +40,8 @@ class FPath:
         to start processing before the full glob finishes walking the
         filesystem. :meth:`.expand` is built on top of this generator.
 
-        Like any generator function, nothing in the body runs -- including
-        argument validation and the wildcard/{} capture check -- until the
+        Like any generator function, nothing in the body runs (including
+        argument validation and the wildcard/{} capture check) until the
         result is first iterated (a `for` loop, `list(...)`, etc.), not at
         the moment :meth:`.iexpand` is called.
 
@@ -71,14 +71,14 @@ class FPath:
         # extract {name} values) disagree about what a bare '*', '?', or
         # '[...]' means outside a {} capture: glob treats it as a wildcard,
         # but parse's format-string language only special-cases {...} and
-        # reads everything else -- including '*' -- as literal text to
+        # reads everything else (including '*') as literal text to
         # match. A pattern like "{a}/*" would find files fine via glob()
         # but then fail to parse against that same string, since real
-        # filenames don't literally contain "/*" -- silently producing
+        # filenames don't literally contain "/*". That silently produces
         # metadata=None for every match, or raising a confusing "metadata
         # not found" error, with no indication that '*' was the actual
         # problem. Fail fast and explain it instead. Only applies when
-        # there's a {} capture to begin with -- a plain glob with none is a
+        # there's a {} capture to begin with; a plain glob with none is a
         # separate, unaffected case (no metadata is expected from it).
         if parser.named_fields:
             literal_fpath = re.sub(r"\{.*?\}", "", self.fpath)
@@ -86,7 +86,7 @@ class FPath:
                 if c in literal_fpath:
                     msg = (
                         f"glob wildcard {c!r} outside a {{}} capture is not "
-                        f"supported in {self.fpath!r} -- 'parse' treats it "
+                        f"supported in {self.fpath!r}: 'parse' treats it "
                         "as a literal character, not a wildcard. Use a "
                         "named capture (e.g. '{a}/{b}') if you want that "
                         "segment captured too."
@@ -220,7 +220,7 @@ class ExpandedFPath(Sequence):
 
         # `value` is None whenever this ExpandedFPath was built with
         # require_metadata=False and a path's metadata simply wasn't found
-        # (e.g. a plain glob with no named captures at all) -- treat that as
+        # (e.g. a plain glob with no named captures at all). Treat that as
         # "no metadata columns" rather than crashing on `**None`.
         data = [
             {"fname": str(key), **(value or {})} for key, value in self.metadata.items()

@@ -33,7 +33,7 @@ def expand(fpath, *, exclude_path_patterns=None, require_metadata=True):
 
 def iexpand(fpath, *, exclude_path_patterns=None, require_metadata=True, errors="raise"):
     """
-    Generator equivalent of :func:`.expand` -- lazily yields each
+    Generator equivalent of :func:`.expand`: lazily yields each
     matching :obj:`.Path` instead of building the whole
     :obj:`.ExpandedFPath` up front. This is a convenience function that
     simply creates an :obj:`FPath` and calls its :meth:`.FPath.iexpand`
@@ -70,8 +70,8 @@ def expand_arg(f=None, require_expandable=False):
     otherwise calls it with `fpath` unchanged. Callers that need to react
     differently depending on whether expansion actually happened (e.g. to
     join in captured metadata) should check `isinstance(expanded_fpath,
-    ExpandedFPath)` themselves, inside the wrapped function -- this
-    decorator doesn't hook into that, it only handles expansion.
+    ExpandedFPath)` themselves, inside the wrapped function. This
+    decorator doesn't hook into that; it only handles expansion.
 
     Parameters
     ----------
