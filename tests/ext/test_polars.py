@@ -304,6 +304,38 @@ class TestIncludeFilePaths:
         assert df["source"].item() == str(tmp_path / "x.csv")
 
 
+class TestFilesOnly:
+    def _tree(self, tmp_path):
+        # polars reads a directory as the files inside it, so "sub" used to
+        # be read too, and its 3-column file broke the read.
+        (tmp_path / "x1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "x2.csv").write_text("a,b\n3,4\n")
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "sub" / "x3.csv").write_text("a,b,c\n5,6,7\n")
+
+    def test_read_csv_skips_directories(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_csv(str(tmp_path / "{name}"))
+        assert sorted(df["name"]) == ["x1.csv", "x2.csv"]
+        assert sorted(df["a"]) == [1, 3]
+
+    def test_read_txt_skips_directories(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_txt(str(tmp_path / "{name}"), separator=",")
+        assert sorted(df["name"].unique()) == ["x1.csv", "x2.csv"]
+        assert df.height == 4
+
+    def test_files_only_false_reads_directories(self, tmp_path):
+        self._tree(tmp_path)
+        with pytest.raises(Exception):
+            pl.read_csv(str(tmp_path / "{name}"), files_only=False)
+
+    def test_files_only_not_passed_to_polars_for_plain_path(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_csv(str(tmp_path / "x1.csv"), files_only=True)
+        assert df.height == 1
+
+
 class TestLineFilterAndIncludeLine:
     def _write(self, tmp_path, name, text):
         (tmp_path / name).write_text(text)

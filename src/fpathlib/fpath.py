@@ -31,7 +31,13 @@ class FPath:
     def __repr__(self):
         return "FPath({!r})".format(self.fpath)
 
-    def iexpand(self, exclude_path_patterns=None, require_metadata=True, errors="raise"):
+    def iexpand(
+        self,
+        exclude_path_patterns=None,
+        require_metadata=True,
+        errors="raise",
+        files_only=False,
+    ):
         """
         Lazily yield each :obj:`.Path` matching the f-string pattern, one at
         a time, instead of building the whole :obj:`.ExpandedFPath` up
@@ -51,6 +57,8 @@ class FPath:
             Exclude paths that match the supplied pattern. (Default: None).
         require_metadata : :obj:`bool`
             Require that all paths identified must have found metadata. (Default: True).
+        files_only : :obj:`bool`
+            Skip matches that are not regular files, such as directories. (Default: False).
         errors : :obj:`str`
             How to handle the "no matches" case, checked once the pattern is
             fully exhausted. If "raise", then raise an error. If "warn",
@@ -96,6 +104,8 @@ class FPath:
         n = 0
         for fname in iglob(re.sub(r"\{.*?\}", "*", self.fpath)):
             path = Path(fname)
+            if files_only and not path.is_file():
+                continue
             if exclude_path_patterns and path.match_any(exclude_path_patterns):
                 continue
             path.metadata = getattr(parser.parse(fname), "named", None)
@@ -114,7 +124,13 @@ class FPath:
 
                 warnings.warn(msg)
 
-    def expand(self, exclude_path_patterns=None, require_metadata=True, errors="raise"):
+    def expand(
+        self,
+        exclude_path_patterns=None,
+        require_metadata=True,
+        errors="raise",
+        files_only=False,
+    ):
         """
         Use an f-string to extract out a collection of paths, where the f-string
         variables are captured and stored along the path name.
@@ -125,6 +141,8 @@ class FPath:
             Exclude paths that match the supplied pattern. (Default: None).
         require_metadata : :obj:`bool`
             Require that all paths identified must have found metadata. (Default: True).
+        files_only : :obj:`bool`
+            Skip matches that are not regular files, such as directories. (Default: False).
         errors : :obj:`str`
             How to handle errors. If "raise", then raise an error. If "warn", then warn
             and return an empty collection. If "ignore", then ignore the error and
@@ -140,6 +158,7 @@ class FPath:
                 exclude_path_patterns=exclude_path_patterns,
                 require_metadata=require_metadata,
                 errors=errors,
+                files_only=files_only,
             )
         )
 

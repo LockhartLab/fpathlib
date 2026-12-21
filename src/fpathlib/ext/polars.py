@@ -169,7 +169,7 @@ def read_txt(
     ).collect()
 
 
-@expand_arg
+@expand_arg(files_only=True)
 @join_metadata
 def scan_csv(source, include_file_paths=None, *args, **kwargs):
     """
@@ -210,7 +210,7 @@ def scan_csv(source, include_file_paths=None, *args, **kwargs):
     return lf
 
 
-@expand_arg
+@expand_arg(files_only=True)
 @join_metadata
 def scan_parquet(source, include_file_paths=None, *args, **kwargs):
     """
@@ -251,7 +251,7 @@ def scan_parquet(source, include_file_paths=None, *args, **kwargs):
     return lf
 
 
-@expand_arg
+@expand_arg(files_only=True)
 def scan_txt(
     source,
     line_filter=None,
