@@ -81,17 +81,6 @@ class FPath:
         # there's a {} capture to begin with -- a plain glob with none is a
         # separate, unaffected case (no metadata is expected from it).
         if parser.named_fields:
-            # "fname" is the path column in to_polars(), which the
-            # fpathlib.ext.polars metadata join is keyed on; a capture with
-            # that name would overwrite the path and silently break the join.
-            if "fname" in parser.named_fields:
-                msg = (
-                    f"capture name 'fname' in {self.fpath!r} is reserved for "
-                    "the file path column -- use a different name (e.g. "
-                    "'{name}')"
-                )
-                raise ValueError(msg)
-
             literal_fpath = re.sub(r"\{.*?\}", "", self.fpath)
             for c in "*?[":
                 if c in literal_fpath:
@@ -228,6 +217,17 @@ class ExpandedFPath(Sequence):
         """
 
         pl = import_optional_dependency("polars")
+
+        # "fname" holds each path below; a capture with that name would
+        # overwrite it (and break the fpathlib.ext.polars metadata join,
+        # which is keyed on this column).
+        if any("fname" in (value or {}) for value in self.metadata.values()):
+            msg = (
+                f"capture name 'fname' in {self.fpath.fpath!r} is reserved "
+                "for the file path column in to_polars() -- use a different "
+                "name (e.g. '{name}')"
+            )
+            raise ValueError(msg)
 
         # `value` is None whenever this ExpandedFPath was built with
         # require_metadata=False and a path's metadata simply wasn't found
