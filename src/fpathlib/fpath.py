@@ -224,7 +224,7 @@ class ExpandedFPath(Sequence):
         if any("fname" in (value or {}) for value in self.metadata.values()):
             msg = (
                 f"capture name 'fname' in {self.fpath.fpath!r} is reserved "
-                "for the file path column in to_polars() -- use a different "
+                "for the file path column in to_polars(); use a different "
                 "name (e.g. '{name}')"
             )
             raise ValueError(msg)
