@@ -292,6 +292,15 @@ class TestIncludeFilePaths:
         ).collect()
         assert "_fname" not in df_txt.columns
 
+    def test_capture_named_fname_is_rejected(self, tmp_path):
+        # Used to return 0 rows silently: the capture overwrote the path
+        # that the metadata join is keyed on.
+        (tmp_path / "data").mkdir()
+        (tmp_path / "data" / "x.csv").write_text("a,b,c\n")
+
+        with pytest.raises(ValueError, match="reserved"):
+            pl.read_csv(str(tmp_path / "data/{fname}"), has_header=False)
+
     def test_include_file_paths_works_for_non_expandable_input(self, tmp_path):
         (tmp_path / "x.csv").write_text("a,b,c\n")
 
@@ -478,6 +487,15 @@ class TestExpandedFPathToPolars:
 
         assert df.columns == ["fname"]
         assert df.height == 2
+
+    def test_capture_named_fname_is_rejected(self, tmp_path):
+        # The capture used to overwrite the "fname" path column.
+        (tmp_path / "data").mkdir()
+        (tmp_path / "data" / "x.csv").write_text("a,b,c\n")
+
+        ex = fpathlib.expand(str(tmp_path / "data/{fname}"))
+        with pytest.raises(ValueError, match="reserved"):
+            ex.to_polars()
 
     def test_mixed_none_and_real_metadata(self, tmp_path):
         (tmp_path / "trX").mkdir()
