@@ -78,7 +78,7 @@ def iexpand(
     )
 
 
-def expand_arg(f=None, require_expandable=False, exclude_dirs=False):
+def accepts_fpath(f=None, require_expandable=False, exclude_dirs=False):
     """
     Decorator for :func:`.expand`. Expands `fpath` (if it has {}
     named captures) before calling the wrapped function with the result;
@@ -139,6 +139,20 @@ def expand_arg(f=None, require_expandable=False, exclude_dirs=False):
         return decorator
     else:
         return decorator(f)
+
+
+def expand_arg(*args, **kwargs):
+    """
+    Deprecated alias for :func:`.accepts_fpath`; use that instead.
+    """
+    import warnings
+
+    warnings.warn(
+        "expand_arg is deprecated; use accepts_fpath instead",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return accepts_fpath(*args, **kwargs)
 
 
 def is_expandable(fpath):
