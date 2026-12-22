@@ -32,7 +32,11 @@ class FPath:
         return "FPath({!r})".format(self.fpath)
 
     def iexpand(
-        self, exclude_path_patterns=None, require_metadata=True, errors="raise"
+        self,
+        exclude_path_patterns=None,
+        require_metadata=True,
+        errors="raise",
+        exclude_dirs=False,
     ):
         """
         Lazily yield each :obj:`.Path` matching the f-string pattern, one at
@@ -53,6 +57,8 @@ class FPath:
             Exclude paths that match the supplied pattern. (Default: None).
         require_metadata : :obj:`bool`
             Require that all paths identified must have found metadata. (Default: True).
+        exclude_dirs : :obj:`bool`
+            Skip matches that are directories. (Default: False).
         errors : :obj:`str`
             How to handle the "no matches" case, checked once the pattern is
             fully exhausted. If "raise", then raise an error. If "warn",
@@ -98,6 +104,8 @@ class FPath:
         n = 0
         for fname in iglob(re.sub(r"\{.*?\}", "*", self.fpath)):
             path = Path(fname)
+            if exclude_dirs and path.is_dir():
+                continue
             if exclude_path_patterns and path.match_any(exclude_path_patterns):
                 continue
             path.metadata = getattr(parser.parse(fname), "named", None)
@@ -116,7 +124,13 @@ class FPath:
 
                 warnings.warn(msg)
 
-    def expand(self, exclude_path_patterns=None, require_metadata=True, errors="raise"):
+    def expand(
+        self,
+        exclude_path_patterns=None,
+        require_metadata=True,
+        errors="raise",
+        exclude_dirs=False,
+    ):
         """
         Use an f-string to extract out a collection of paths, where the f-string
         variables are captured and stored along the path name.
@@ -127,6 +141,8 @@ class FPath:
             Exclude paths that match the supplied pattern. (Default: None).
         require_metadata : :obj:`bool`
             Require that all paths identified must have found metadata. (Default: True).
+        exclude_dirs : :obj:`bool`
+            Skip matches that are directories. (Default: False).
         errors : :obj:`str`
             How to handle errors. If "raise", then raise an error. If "warn", then warn
             and return an empty collection. If "ignore", then ignore the error and
@@ -142,6 +158,7 @@ class FPath:
                 exclude_path_patterns=exclude_path_patterns,
                 require_metadata=require_metadata,
                 errors=errors,
+                exclude_dirs=exclude_dirs,
             )
         )
 
@@ -219,6 +236,17 @@ class ExpandedFPath(Sequence):
         """
 
         pl = import_optional_dependency("polars")
+
+        # "fname" holds each path below; a capture with that name would
+        # overwrite it (and break the fpathlib.ext.polars metadata join,
+        # which is keyed on this column).
+        if any("fname" in (value or {}) for value in self.metadata.values()):
+            msg = (
+                f"capture name 'fname' in {self.fpath.fpath!r} is reserved "
+                "for the file path column in to_polars(); use a different "
+                "name (e.g. '{name}')"
+            )
+            raise ValueError(msg)
 
         # `value` is None whenever this ExpandedFPath was built with
         # require_metadata=False and a path's metadata simply wasn't found
