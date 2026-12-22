@@ -11,5 +11,7 @@ class TestImportOptionalDependency:
         assert module is import_module("json")
 
     def test_raises_module_not_found_error_when_missing(self):
-        with pytest.raises(ModuleNotFoundError, match="optional dependency 'not_a_real_package'"):
+        with pytest.raises(
+            ModuleNotFoundError, match="optional dependency 'not_a_real_package'"
+        ):
             import_optional_dependency("not_a_real_package")

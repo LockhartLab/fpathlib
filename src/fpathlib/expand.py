@@ -45,7 +45,7 @@ def iexpand(
     exclude_dirs=False,
 ):
     """
-    Generator equivalent of :func:`.expand` -- lazily yields each
+    Generator equivalent of :func:`.expand`: lazily yields each
     matching :obj:`.Path` instead of building the whole
     :obj:`.ExpandedFPath` up front. This is a convenience function that
     simply creates an :obj:`FPath` and calls its :meth:`.FPath.iexpand`
@@ -85,8 +85,8 @@ def accepts_fpath(f=None, require_expandable=False, exclude_dirs=False):
     otherwise calls it with `fpath` unchanged. Callers that need to react
     differently depending on whether expansion actually happened (e.g. to
     join in captured metadata) should check `isinstance(expanded_fpath,
-    ExpandedFPath)` themselves, inside the wrapped function -- this
-    decorator doesn't hook into that, it only handles expansion.
+    ExpandedFPath)` themselves, inside the wrapped function. This
+    decorator doesn't hook into that; it only handles expansion.
 
     Parameters
     ----------
@@ -153,6 +153,7 @@ def expand_arg(*args, **kwargs):
         stacklevel=2,
     )
     return accepts_fpath(*args, **kwargs)
+
 
 def is_expandable(fpath):
     """
