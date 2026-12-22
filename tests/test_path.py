@@ -150,6 +150,44 @@ class TestFPath:
         with pytest.raises(ValueError, match=r"\["):
             fpath.expand()
 
+    def test_expand_includes_directories_by_default(self, tree):
+        (tree / "a.log").write_text("data\n")
+        names = {p.name for p in FPath(str(tree / "{name}")).expand()}
+        assert names == {"a.log", "tr1", "tr2"}
+
+    def test_expand_exclude_dirs_skips_directories(self, tree):
+        (tree / "a.log").write_text("data\n")
+        expanded = FPath(str(tree / "{name}")).expand(exclude_dirs=True)
+        assert [p.name for p in expanded] == ["a.log"]
+
+    def test_expand_exclude_dirs_skips_unparsable_directory(self, tree):
+        # A directory that doesn't parse would raise "metadata not found";
+        # with exclude_dirs it is skipped before that check.
+        (tree / "trX.log").mkdir()
+        fpath = FPath(str(tree / "tr{n:d}.log"))
+        (tree / "tr1.log").write_text("data\n")
+        with pytest.raises(AttributeError):
+            fpath.expand()
+        expanded = fpath.expand(exclude_dirs=True)
+        assert [p.metadata for p in expanded] == [{"n": 1}]
+
+    def test_module_expand_forwards_exclude_dirs(self, tree):
+        (tree / "a.log").write_text("data\n")
+        assert [p.name for p in expand(str(tree / "{name}"), exclude_dirs=True)] == [
+            "a.log"
+        ]
+        assert [p.name for p in iexpand(str(tree / "{name}"), exclude_dirs=True)] == [
+            "a.log"
+        ]
+
+    def test_expand_allows_capture_named_fname(self, tree):
+        # "fname" only clashes in to_polars(); plain expansion is fine.
+        expanded = FPath(str(tree / "tr1/{fname}")).expand()
+        assert sorted(p.metadata["fname"] for p in expanded) == [
+            "job1.log",
+            "job2.log",
+        ]
+
     def test_expand_allows_wildcard_with_no_capture(self, tree):
         # A plain glob (no {} at all) is a separate, unaffected case;
         # metadata=None is expected there, not an error.
