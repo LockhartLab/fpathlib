@@ -10,6 +10,7 @@ from fpathlib import (
     ExpandedFPath,
     expand,
     iexpand,
+    accepts_fpath,
     expand_arg,
     is_expandable,
 )
@@ -341,9 +342,9 @@ class TestIsExpandable:
         assert is_expandable(123) is False
 
 
-class TestExpandArg:
+class TestAcceptsFpath:
     def test_wraps_plain_string(self, tree):
-        @expand_arg
+        @accepts_fpath
         def f(expanded_fpath):
             return expanded_fpath
 
@@ -352,7 +353,7 @@ class TestExpandArg:
         assert len(result) == 4
 
     def test_passthrough_expanded_fpath(self, tree):
-        @expand_arg
+        @accepts_fpath
         def f(expanded_fpath):
             return expanded_fpath
 
@@ -360,14 +361,14 @@ class TestExpandArg:
         assert f(expanded) is expanded
 
     def test_require_expandable_false_is_the_default(self):
-        @expand_arg
+        @accepts_fpath
         def f(fpath):
             return fpath
 
         assert f("plain/no/fields.log") == "plain/no/fields.log"
 
     def test_require_expandable_true_raises(self):
-        @expand_arg(require_expandable=True)
+        @accepts_fpath(require_expandable=True)
         def f(expanded_fpath):
             return expanded_fpath
 
@@ -378,7 +379,7 @@ class TestExpandArg:
         (tree / "trX").mkdir()
         (tree / "trX" / "jobY.log").write_text("bad\n")
 
-        @expand_arg
+        @accepts_fpath
         def f(expanded_fpath):
             return expanded_fpath
 
@@ -387,3 +388,14 @@ class TestExpandArg:
             require_metadata=False,
         )
         assert len(result) == 5
+
+    def test_expand_arg_is_deprecated_alias(self, tree):
+        with pytest.warns(DeprecationWarning, match="accepts_fpath"):
+
+            @expand_arg(exclude_dirs=True)
+            def f(expanded_fpath):
+                return expanded_fpath
+
+        result = f(str(tree / "tr{trajectory:d}/job{job:d}.log"))
+        assert isinstance(result, ExpandedFPath)
+        assert len(result) == 4

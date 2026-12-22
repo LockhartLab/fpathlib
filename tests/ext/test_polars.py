@@ -761,7 +761,7 @@ class TestMetadataJoinOrder:
 
 class TestJoinMetadataGuard:
     def test_correct_order_works(self, tmp_path):
-        # sanity check: scan_csv (which stacks @expand_arg outer,
+        # sanity check: scan_csv (which stacks @accepts_fpath outer,
         # @join_metadata inner, correctly) actually joins metadata for an
         # expandable pattern.
         (tmp_path / "tr1").mkdir()
@@ -774,7 +774,7 @@ class TestJoinMetadataGuard:
 
     def test_misordered_decorators_raise(self, tmp_path):
         # join_metadata must be the *inner* decorator (closer to `def`),
-        # with @expand_arg outside it, so `source` is already resolved by
+        # with @accepts_fpath outside it, so `source` is already resolved by
         # the time join_metadata's wrapper runs. Reproduce the opposite
         # (join_metadata applied with no expansion having happened at all)
         # and confirm it fails loudly rather than silently joining nothing.

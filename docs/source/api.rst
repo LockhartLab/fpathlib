@@ -27,7 +27,7 @@ Expanding paths
 
 .. autofunction:: fpathlib.iexpand
 
-.. autofunction:: fpathlib.expand_arg
+.. autofunction:: fpathlib.accepts_fpath
 
 .. autofunction:: fpathlib.is_expandable
 
