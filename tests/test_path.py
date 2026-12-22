@@ -150,36 +150,6 @@ class TestFPath:
         with pytest.raises(ValueError, match=r"\["):
             fpath.expand()
 
-    def test_expand_includes_directories_by_default(self, tree):
-        (tree / "a.log").write_text("data\n")
-        names = {p.name for p in FPath(str(tree / "{name}")).expand()}
-        assert names == {"a.log", "tr1", "tr2"}
-
-    def test_expand_files_only_skips_directories(self, tree):
-        (tree / "a.log").write_text("data\n")
-        expanded = FPath(str(tree / "{name}")).expand(files_only=True)
-        assert [p.name for p in expanded] == ["a.log"]
-
-    def test_expand_files_only_skips_unparsable_directory(self, tree):
-        # A directory that doesn't parse would raise "metadata not found";
-        # with files_only it is skipped before that check.
-        (tree / "trX.log").mkdir()
-        fpath = FPath(str(tree / "tr{n:d}.log"))
-        (tree / "tr1.log").write_text("data\n")
-        with pytest.raises(AttributeError):
-            fpath.expand()
-        expanded = fpath.expand(files_only=True)
-        assert [p.metadata for p in expanded] == [{"n": 1}]
-
-    def test_module_expand_forwards_files_only(self, tree):
-        (tree / "a.log").write_text("data\n")
-        assert [p.name for p in expand(str(tree / "{name}"), files_only=True)] == [
-            "a.log"
-        ]
-        assert [p.name for p in iexpand(str(tree / "{name}"), files_only=True)] == [
-            "a.log"
-        ]
-
     def test_expand_allows_capture_named_fname(self, tree):
         # "fname" only clashes in to_polars(); plain expansion is fine.
         expanded = FPath(str(tree / "tr1/{fname}")).expand()

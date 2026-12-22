@@ -4,9 +4,7 @@ import parse
 from .fpath import ExpandedFPath, FPath
 
 
-def expand(
-    fpath, *, exclude_path_patterns=None, require_metadata=True, files_only=False
-):
+def expand(fpath, *, exclude_path_patterns=None, require_metadata=True):
     """
     Use an f-string to extract out a collection of paths, where the f-string variables
     are captured and stored along the path name. This is a convenience function that
@@ -21,8 +19,6 @@ def expand(
         Exclude paths that match the supplied pattern. (Default: None).
     require_metadata : :obj:`bool`
         Require that all paths identified must have found metadata. (Default: True).
-    files_only : :obj:`bool`
-        Skip matches that are not regular files, such as directories. (Default: False).
 
     Returns
     -------
@@ -32,18 +28,10 @@ def expand(
     return FPath(fpath).expand(
         exclude_path_patterns=exclude_path_patterns,
         require_metadata=require_metadata,
-        files_only=files_only,
     )
 
 
-def iexpand(
-    fpath,
-    *,
-    exclude_path_patterns=None,
-    require_metadata=True,
-    errors="raise",
-    files_only=False,
-):
+def iexpand(fpath, *, exclude_path_patterns=None, require_metadata=True, errors="raise"):
     """
     Generator equivalent of :func:`.expand` -- lazily yields each
     matching :obj:`.Path` instead of building the whole
@@ -60,8 +48,6 @@ def iexpand(
         Exclude paths that match the supplied pattern. (Default: None).
     require_metadata : :obj:`bool`
         Require that all paths identified must have found metadata. (Default: True).
-    files_only : :obj:`bool`
-        Skip matches that are not regular files, such as directories. (Default: False).
     errors : :obj:`str`
         How to handle the "no matches" case. See :meth:`.FPath.iexpand`. (Default: "raise").
 
@@ -74,11 +60,10 @@ def iexpand(
         exclude_path_patterns=exclude_path_patterns,
         require_metadata=require_metadata,
         errors=errors,
-        files_only=files_only,
     )
 
 
-def expand_arg(f=None, require_expandable=False, files_only=False):
+def expand_arg(f=None, require_expandable=False):
     """
     Decorator for :func:`.expand`. Expands `fpath` (if it has {}
     named captures) before calling the wrapped function with the result;
@@ -98,19 +83,11 @@ def expand_arg(f=None, require_expandable=False, files_only=False):
         Whether to require `fpath` to have {} named captures, raising
         ValueError otherwise. If False (the default), a plain literal path
         or glob is passed straight through to `f` unexpanded. (Default: False)
-    files_only : :obj:`bool`
-        Default for skipping matches that are not regular files (such as
-        directories) when `fpath` is expanded. Callers can override it per
-        call with a `files_only` keyword. (Default: False)
     """
 
     def decorator(f):
         @wraps(f)
         def wrapper(fpath, *args, **kwargs):
-            # Always consumed, so it never reaches `f` (e.g. polars) even
-            # when `fpath` is not expanded.
-            files_only_ = kwargs.pop("files_only", files_only)
-
             # If fpath is already an :obj:`ExpandedFPath`, just call f with it.
             if isinstance(fpath, ExpandedFPath):
                 return f(fpath, *args, **kwargs)
@@ -123,7 +100,6 @@ def expand_arg(f=None, require_expandable=False, files_only=False):
                     fpath,
                     exclude_path_patterns=exclude_path_patterns,
                     require_metadata=require_metadata,
-                    files_only=files_only_,
                 )
                 return f(expanded_fpath, *args, **kwargs)
 

@@ -334,15 +334,35 @@ class TestFilesOnly:
         assert sorted(df["name"].unique()) == ["x1.csv", "x2.csv"]
         assert df.height == 4
 
-    def test_files_only_false_reads_directories(self, tmp_path):
-        self._tree(tmp_path)
-        with pytest.raises(Exception):
-            pl.read_csv(str(tmp_path / "{name}"), files_only=False)
+    def test_unparsable_directory_is_skipped(self, tmp_path):
+        # Core expand() raises "metadata not found" for trX.csv; it is a
+        # directory, so ext.polars drops it before that check.
+        (tmp_path / "tr1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "trX.csv").mkdir()
+        df = pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+        assert df["n"].to_list() == [1]
 
-    def test_files_only_not_passed_to_polars_for_plain_path(self, tmp_path):
+    def test_unparsable_file_still_raises(self, tmp_path):
+        (tmp_path / "tr1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "trX.csv").write_text("a,b\n3,4\n")
+        with pytest.raises(AttributeError, match="metadata not found"):
+            pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+
+    def test_require_metadata_false_keeps_unparsable_file(self, tmp_path):
+        (tmp_path / "tr1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "trX.csv").write_text("a,b\n3,4\n")
+        df = pl.read_csv(str(tmp_path / "tr{n:d}.csv"), require_metadata=False)
+        assert sorted(df["a"]) == [1, 3]
+
+    def test_only_directories_raises(self, tmp_path):
+        (tmp_path / "tr1.csv").mkdir()
+        with pytest.raises(IOError, match="no paths found"):
+            pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+
+    def test_exclude_path_patterns_still_applies(self, tmp_path):
         self._tree(tmp_path)
-        df = pl.read_csv(str(tmp_path / "x1.csv"), files_only=True)
-        assert df.height == 1
+        df = pl.read_csv(str(tmp_path / "{name}"), exclude_path_patterns="x2.csv")
+        assert df["name"].to_list() == ["x1.csv"]
 
 
 class TestLineFilterAndIncludeLine:
@@ -731,7 +751,7 @@ class TestMetadataJoinOrder:
 
 class TestJoinMetadataGuard:
     def test_correct_order_works(self, tmp_path):
-        # sanity check: scan_csv (which stacks @expand_arg outer,
+        # sanity check: scan_csv (which stacks @expand_files outer,
         # @join_metadata inner, correctly) actually joins metadata for an
         # expandable pattern.
         (tmp_path / "tr1").mkdir()
@@ -744,7 +764,7 @@ class TestJoinMetadataGuard:
 
     def test_misordered_decorators_raise(self, tmp_path):
         # join_metadata must be the *inner* decorator (closer to `def`),
-        # with @expand_arg outside it, so `source` is already resolved by
+        # with @expand_files outside it, so `source` is already resolved by
         # the time join_metadata's wrapper runs. Reproduce the opposite
         # (join_metadata applied with no expansion having happened at all)
         # and confirm it fails loudly rather than silently joining nothing.
