@@ -140,6 +140,7 @@ def expand_arg(f=None, require_expandable=False, exclude_dirs=False):
     else:
         return decorator(f)
 
+
 def is_expandable(fpath):
     """
     Check whether `fpath` has fpathlib's own named f-string captures (e.g.
