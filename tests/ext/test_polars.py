@@ -313,7 +313,7 @@ class TestIncludeFilePaths:
         assert df["source"].item() == str(tmp_path / "x.csv")
 
 
-class TestFilesOnly:
+class TestExcludeDirs:
     def _tree(self, tmp_path):
         # polars reads a directory as the files inside it, so "sub" used to
         # be read too, and its 3-column file broke the read.
@@ -358,6 +358,16 @@ class TestFilesOnly:
         (tmp_path / "tr1.csv").mkdir()
         with pytest.raises(IOError, match="no paths found"):
             pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+
+    def test_exclude_dirs_false_reads_directories(self, tmp_path):
+        self._tree(tmp_path)
+        with pytest.raises(Exception):
+            pl.read_csv(str(tmp_path / "{name}"), exclude_dirs=False)
+
+    def test_exclude_dirs_not_passed_to_polars_for_plain_path(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_csv(str(tmp_path / "x1.csv"), exclude_dirs=True)
+        assert df.height == 1
 
     def test_exclude_path_patterns_still_applies(self, tmp_path):
         self._tree(tmp_path)
@@ -751,7 +761,7 @@ class TestMetadataJoinOrder:
 
 class TestJoinMetadataGuard:
     def test_correct_order_works(self, tmp_path):
-        # sanity check: scan_csv (which stacks @expand_files outer,
+        # sanity check: scan_csv (which stacks @expand_arg outer,
         # @join_metadata inner, correctly) actually joins metadata for an
         # expandable pattern.
         (tmp_path / "tr1").mkdir()
@@ -764,7 +774,7 @@ class TestJoinMetadataGuard:
 
     def test_misordered_decorators_raise(self, tmp_path):
         # join_metadata must be the *inner* decorator (closer to `def`),
-        # with @expand_files outside it, so `source` is already resolved by
+        # with @expand_arg outside it, so `source` is already resolved by
         # the time join_metadata's wrapper runs. Reproduce the opposite
         # (join_metadata applied with no expansion having happened at all)
         # and confirm it fails loudly rather than silently joining nothing.
