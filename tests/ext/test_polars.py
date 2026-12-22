@@ -313,6 +313,68 @@ class TestIncludeFilePaths:
         assert df["source"].item() == str(tmp_path / "x.csv")
 
 
+class TestExcludeDirs:
+    def _tree(self, tmp_path):
+        # polars reads a directory as the files inside it, so "sub" used to
+        # be read too, and its 3-column file broke the read.
+        (tmp_path / "x1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "x2.csv").write_text("a,b\n3,4\n")
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "sub" / "x3.csv").write_text("a,b,c\n5,6,7\n")
+
+    def test_read_csv_skips_directories(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_csv(str(tmp_path / "{name}"))
+        assert sorted(df["name"]) == ["x1.csv", "x2.csv"]
+        assert sorted(df["a"]) == [1, 3]
+
+    def test_read_txt_skips_directories(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_txt(str(tmp_path / "{name}"), separator=",")
+        assert sorted(df["name"].unique()) == ["x1.csv", "x2.csv"]
+        assert df.height == 4
+
+    def test_unparsable_directory_is_skipped(self, tmp_path):
+        # Core expand() raises "metadata not found" for trX.csv; it is a
+        # directory, so ext.polars drops it before that check.
+        (tmp_path / "tr1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "trX.csv").mkdir()
+        df = pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+        assert df["n"].to_list() == [1]
+
+    def test_unparsable_file_still_raises(self, tmp_path):
+        (tmp_path / "tr1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "trX.csv").write_text("a,b\n3,4\n")
+        with pytest.raises(AttributeError, match="metadata not found"):
+            pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+
+    def test_require_metadata_false_keeps_unparsable_file(self, tmp_path):
+        (tmp_path / "tr1.csv").write_text("a,b\n1,2\n")
+        (tmp_path / "trX.csv").write_text("a,b\n3,4\n")
+        df = pl.read_csv(str(tmp_path / "tr{n:d}.csv"), require_metadata=False)
+        assert sorted(df["a"]) == [1, 3]
+
+    def test_only_directories_raises(self, tmp_path):
+        (tmp_path / "tr1.csv").mkdir()
+        with pytest.raises(IOError, match="no paths found"):
+            pl.read_csv(str(tmp_path / "tr{n:d}.csv"))
+
+    def test_exclude_dirs_false_reads_directories(self, tmp_path):
+        self._tree(tmp_path)
+        with pytest.raises(Exception):
+            pl.read_csv(str(tmp_path / "{name}"), exclude_dirs=False)
+
+    def test_exclude_dirs_not_passed_to_polars_for_plain_path(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_csv(str(tmp_path / "x1.csv"), exclude_dirs=True)
+        assert df.height == 1
+
+    def test_exclude_path_patterns_still_applies(self, tmp_path):
+        self._tree(tmp_path)
+        df = pl.read_csv(str(tmp_path / "{name}"), exclude_path_patterns="x2.csv")
+        assert df["name"].to_list() == ["x1.csv"]
+
+
 class TestLineFilterAndIncludeLine:
     def _write(self, tmp_path, name, text):
         (tmp_path / name).write_text(text)
