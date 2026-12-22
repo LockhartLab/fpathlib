@@ -280,7 +280,7 @@ class TestIncludeFilePaths:
 
     def test_fname_not_leaked_for_non_expandable_input(self, tmp_path):
         # join_metadata (which normally drops the internal "_fname") never
-        # runs for non-expandable input (a literal path or plain glob --
+        # runs for non-expandable input (a literal path or plain glob:
         # no metadata to join), so scan_csv/scan_parquet/scan_txt have to
         # drop it themselves in that case instead.
         (tmp_path / "x.csv").write_text("a,b,c\n")
@@ -459,7 +459,7 @@ class TestLineFilterAndIncludeLine:
 
     def test_include_line_and_include_file_paths_together(self, tmp_path):
         # Uses an expandable pattern (not a plain literal path) so
-        # join_metadata actually runs and drops "_fname" -- see the
+        # join_metadata actually runs and drops "_fname". See the
         # separate, pre-existing "_fname leaks for non-expandable input"
         # issue this surfaced, which is unrelated to include_line/
         # line_filter and not fixed here.
@@ -481,7 +481,7 @@ class TestLineFilterAndIncludeLine:
 
 class TestStripInitialSpaces:
     # Two matched files, so scan_txt takes the multi-file path that infers
-    # the schema from a single sample file (source[0]) -- the sample must
+    # the schema from a single sample file (source[0]). The sample must
     # honor strip_initial_spaces too, or its field count won't match.
     @pytest.fixture
     def indented(self, tmp_path):
@@ -508,7 +508,7 @@ class TestStripInitialSpaces:
 class TestExpandedFPathToPolars:
     def test_none_metadata_becomes_empty_columns(self, tmp_path):
         # expand(..., require_metadata=False) on a pattern with no
-        # named captures leaves metadata=None for every match -- to_polars()
+        # named captures leaves metadata=None for every match. to_polars()
         # used to crash on `**None` there; it should just produce a frame
         # with no metadata columns instead.
         (tmp_path / "a.log").write_text("data\n")
@@ -550,7 +550,7 @@ class TestScanTxtValidateSchema:
         (tmp_path / name).write_text(line + "\n")
 
     def test_default_raises_on_extra_fields(self, tmp_path):
-        # sample file (tr1) has 3 fields; tr3 has 4 -- without validation
+        # sample file (tr1) has 3 fields; tr3 has 4. Without validation
         # the extra field would be silently dropped instead of erroring.
         self._write(tmp_path, "tr1.log", "a b c")
         self._write(tmp_path, "tr2.log", "a b c")
@@ -593,7 +593,7 @@ class TestScanTxtValidateSchema:
 
     def test_fewer_fields_raises_regardless_of_validate_schema(self, tmp_path):
         # A file with fewer fields than the sample already fails via
-        # polars' own out-of-bounds list access -- confirm that still
+        # polars' own out-of-bounds list access. Confirm that still
         # happens with validate_schema explicitly disabled too.
         self._write(tmp_path, "tr1.log", "a b c")
         self._write(tmp_path, "tr2.log", "a b")
@@ -608,7 +608,7 @@ class TestScanTxtValidateSchema:
 
     def test_default_raises_on_fewer_fields(self, tmp_path):
         # One file has 3 fields, the other 2. Whichever becomes the sample,
-        # the other is a mismatch -- and the reported range is the same
+        # the other is a mismatch, and the reported range is the same
         # either way. Without this check, a sample with more fields than a
         # sibling only failed at collect time, with polars' generic
         # out-of-bounds error from list.get().
@@ -624,8 +624,8 @@ class TestScanTxtValidateSchema:
 
     def test_validation_pass_uses_streaming_engine(self, tmp_path, monkeypatch):
         # The validation pass reads every matched file. Collected in memory
-        # it holds every file's split lines at once -- several times the
-        # size of the data -- while the streaming engine aggregates as it
+        # it holds every file's split lines at once (several times the
+        # size of the data), while the streaming engine aggregates as it
         # goes. Check that every collect() scan_txt makes over more than one
         # file uses the streaming engine.
         self._write(tmp_path, "tr1.log", "a b c")
@@ -660,7 +660,7 @@ class TestScanTxtValidateSchema:
         # Known limitation, not (yet) a bug: the validate_schema check only
         # runs when the field set comes from schema inference (usecols is
         # None). When usecols is given, n_fields/fields are built directly
-        # from it instead, so the check is structurally unreachable -- a
+        # from it instead, so the check is structurally unreachable: a
         # real mismatch goes uncaught even with validate_schema=True.
         self._write(tmp_path, "tr1.log", "a b c")
         self._write(tmp_path, "tr2.log", "a b c")
@@ -683,8 +683,8 @@ class TestMetadataJoinOrder:
         # With maintain_order=True the metadata join keeps the scan's row
         # order (file by file, line by line) under the streaming engine too.
         # Without it, polars' streaming join splits and interleaves the rows
-        # of different files -- 8 files of 2000 lines were reordered in 10
-        # out of 10 trials -- while the in-memory engine only happens to keep
+        # of different files (8 files of 2000 lines were reordered in 10
+        # out of 10 trials), while the in-memory engine only happens to keep
         # the order, which polars doesn't guarantee either.
         for n in range(8):
             lines = "".join(f"{n} {i} x\n" for i in range(2000))
@@ -792,7 +792,7 @@ class TestJoinMetadataGuard:
 
     def test_non_expandable_input_does_not_raise(self, tmp_path):
         # A literal path/plain glob is correctly *not* an ExpandedFPath and
-        # is_expandable() is False for it too -- the guard must not treat
+        # is_expandable() is False for it too. The guard must not treat
         # this as a misordering error, since there was never any metadata
         # to join in the first place.
         (tmp_path / "x.csv").write_text("a,b\n")

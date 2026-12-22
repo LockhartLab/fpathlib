@@ -29,7 +29,7 @@ def join_metadata(f):
     Guards against getting that order backwards: if `source` still looks
     like an unexpanded {} pattern at this point, expansion can only have
     failed to run (wrong decorator order, or this decorator used without
-    @expand_arg at all) -- raise immediately rather than
+    @expand_arg at all). Raise immediately rather than
     silently joining no metadata.
     """
 
@@ -44,7 +44,7 @@ def join_metadata(f):
         if not isinstance(source, ExpandedFPath) and is_expandable(source):
             msg = (
                 f"join_metadata received an unexpanded pattern "
-                f"{source!r} -- @expand_arg must be the outer "
+                f"{source!r}; @expand_arg must be the outer "
                 "decorator, applied above (not below) @join_metadata"
             )
             raise RuntimeError(msg)
@@ -53,7 +53,7 @@ def join_metadata(f):
         # "_fname" column scan_csv/scan_parquet always create, then always
         # drop "_fname" itself. Callers that want to keep the file path
         # under a different name must alias it to that name *before* this
-        # runs (inside `f`'s own body) -- by the time this returns,
+        # runs (inside `f`'s own body). By the time this returns,
         # "_fname" is gone either way.
         if isinstance(source, ExpandedFPath):
             # "fname" is ExpandedFPath.to_polars()'s normal, public column
@@ -325,8 +325,8 @@ def scan_txt(
 
     # Delegates to scan_csv (rather than calling _polars.scan_csv and
     # doing the metadata-join/include_file_paths handling directly) so
-    # that handling -- including the recursive single-file sample call
-    # below, since source[0] is a plain Path, not an ExpandedFPath --
+    # that handling (including the recursive single-file sample call
+    # below, since source[0] is a plain Path, not an ExpandedFPath)
     # isn't duplicated here. scan_csv's own @expand_arg is a
     # no-op on `source` at this point: it's already been resolved by
     # scan_txt's decorator, so scan_csv just sees an ExpandedFPath or an
@@ -364,7 +364,7 @@ def scan_txt(
         # With many matched files, inferring the field count/dtypes directly
         # against the full glob is extremely slow (every file has to be opened
         # before a `.head()` takes effect). Instead, recurse on a single
-        # representative file -- source[0] -- and reuse its already-cheap
+        # representative file (source[0]) and reuse its already-cheap
         # (single-file) inference below instead of duplicating it here. Computed
         # once here since it's needed by both the field-count branch below and
         # the dtype-inference branch further down.
@@ -397,7 +397,7 @@ def scan_txt(
             if sample_schema is not None:
                 # The recursive sample call above is always non-expandable
                 # (source[0] is a plain Path), so it already drops "_fname"
-                # itself -- no adjustment needed here.
+                # itself; no adjustment needed here.
                 n_fields = len(sample_schema)
             else:
                 n_fields = (
@@ -468,7 +468,7 @@ def scan_txt(
             lf = lf.cast(inferred_schema)
 
     elif include_line is None:
-        # No separator means each row is just the raw line -- that's the
+        # No separator means each row is just the raw line. That's the
         # whole point of this mode, so it has to stay visible somehow.
         # Fall back to the traditional "line" name rather than leaking the
         # internal "_line" name, since the caller didn't ask for a specific
@@ -476,7 +476,7 @@ def scan_txt(
         lf = lf.rename({"_line": "line"})
     else:
         # include_line was given, so the alias was already created above
-        # (before this if/elif/else) -- drop the internal "_line" itself so
+        # (before this if/elif/else). Drop the internal "_line" itself so
         # it doesn't also leak into the output alongside it.
         lf = lf.drop("_line")
 

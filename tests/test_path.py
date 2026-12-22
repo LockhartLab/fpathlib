@@ -133,7 +133,7 @@ class TestFPath:
 
     def test_expand_rejects_wildcard_mixed_with_capture(self, tree):
         # "*" outside a {} capture is glob syntax to glob() but a literal
-        # character to `parse` -- mixing them is not supported, and should
+        # character to `parse`. Mixing them is not supported, and should
         # fail clearly rather than silently returning metadata=None or a
         # confusing "metadata not found" error.
         fpath = FPath(str(tree / "tr{trajectory:d}/*"))
@@ -189,7 +189,7 @@ class TestFPath:
         ]
 
     def test_expand_allows_wildcard_with_no_capture(self, tree):
-        # A plain glob (no {} at all) is a separate, unaffected case --
+        # A plain glob (no {} at all) is a separate, unaffected case;
         # metadata=None is expected there, not an error.
         fpath = FPath(str(tree / "tr1/*.log"))
         expanded = fpath.expand(require_metadata=False)
@@ -216,8 +216,8 @@ class TestFPathIexpand:
         }
 
     def test_expand_is_built_on_iexpand(self, tree):
-        # expand() should just be list(iexpand()) wrapped in ExpandedFPath --
-        # confirm it actually delegates rather than duplicating the walk.
+        # expand() should just be list(iexpand()) wrapped in ExpandedFPath.
+        # Confirm it actually delegates rather than duplicating the walk.
         fpath = FPath(str(tree / "tr{trajectory:d}/job{job:d}.log"))
         calls = []
         real_iexpand = FPath.iexpand
